@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport"
+  content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Input Kehadiran Siswa (MBG)</title>
+  <meta name="handheldfriendly" content="true">
+  <style>
+    /* (copy CSS persis seperti file aslinya — aku pertahankan) */
+    :root{
+      --bg:#eef3f9;
+      --card:#fff;
+      --muted:#6b7280;
+      --accent:#0b74de;
+      --ok:#1e7a3e;
+      --nok:#d64545;
+      --neutral:#0b1220;
+      --radius:12px;
+      --shadow:0 8px 28px rgba(3,10,34,0.06);
+      --gap:12px;
+      --btn-font-size:17px;
+      --btn-padding:14px;
+      --loading-height:14px;
+    }
+    html,body{height:100%;margin:0;padding:0;background:var(--bg);font-family:Inter,system-ui,Arial;color:var(--neutral)}
+    .wrap{max-width:980px;margin:10px auto;padding:14px;box-sizing:border-box}
+    .card{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+    h1{font-size:20px;margin:0 0 6px 0}
+    p.sub{margin:0;color:var(--muted);font-size:14px}
+    .loading-wrap{margin:10px 0 0 0}
+    .loading-visible{display:block}
+    .loading-hidden{display:none}
+    .loading-bar{
+      height: calc(var(--loading-height));
+      background: linear-gradient(90deg, rgba(11,116,222,0.12), rgba(11,116,222,0.2));
+      border-radius: 999px;
+      position:relative;
+      overflow:hidden;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+    }
+    .loading-stripe{
+      position:absolute;top:0;left:-40%;
+      width:40%;height:100%;
+      background: linear-gradient(90deg, rgba(11,116,222,0.16), rgba(11,116,222,0.5), rgba(11,116,222,0.16));
+      transform: skewX(-20deg);
+      animation: stripeMove 1.1s linear infinite;
+    }
+    @keyframes stripeMove {
+      from { left:-40%; }
+      to { left:140%; }
+    }
+    .loading-fill{
+      position:absolute;top:0;left:0;height:100%;width:0%;
+      background: rgba(11,116,222,0.85);
+      border-radius:999px;
+      transition: width 300ms ease;
+    }
+    .loading-label{
+      margin-top:8px;font-size:15px;color:var(--neutral);font-weight:800;text-align:left;
+    }
+    .grid-wrap{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+    .col{flex:1;min-width:240px}
+    .col h3{margin:0 0 8px 0;font-size:16px}
+    .class-grid{display:flex;flex-direction:column;gap:12px}
+    .class-btn{
+      display:flex;justify-content:space-between;align-items:center;
+      padding:var(--btn-padding);border-radius:12px;border:0;font-weight:900;
+      cursor:pointer;font-size:var(--btn-font-size);
+      background:#0f1724;color:#fff;
+      box-shadow:inset 0 -2px 0 rgba(0,0,0,0.04);
+      min-height:52px;
+    }
+    .class-btn .label { text-align:left; display:block; }
+    .class-btn .label .name { display:block; font-size:16px; }
+    .class-btn .meta { display:block; font-size:13px; opacity:0.95; font-weight:700; text-align:right; }
+    .class-btn.empty{background:#0b1220}
+    .class-btn.filled{background:var(--ok)}
+    .class-btn.pending{background:#94a3b8}
+    .status-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .pill{padding:8px 12px;border-radius:999px;background:#f1f5f9;color:var(--muted);font-weight:800}
+    .btn{padding:10px 14px;border-radius:10px;border:0;background:var(--accent);color:white;font-weight:800;cursor:pointer;font-size:15px}
+    .btn.ghost{background:#fff;border:1px solid #ddd;color:var(--neutral)}
+    input[type="number"]{
+      width:100%;padding:12px;border-radius:10px;border:1px solid #d1d7e0;font-size:16px;box-sizing:border-box;
+    }
+    .muted{color:var(--muted);font-size:13px}
+    .notice{color:#b91c1c;font-weight:700;margin-top:6px}
+    #modal{display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;padding:12px}
+    #backdrop{position:absolute;inset:0;background:rgba(3,10,34,0.45)}
+    #modalCard{position:relative;background:#fff;width:96%;max-width:520px;padding:18px;border-radius:14px;box-shadow:0 28px 70px rgba(2,6,23,0.45);z-index:2}
+    #modalCard h4{margin:0 0 6px 0;font-size:18px}
+    .row{display:flex;gap:10px;align-items:center}
+    .small{font-size:13px;padding:6px 10px;border-radius:8px}
+    @media (max-width:720px){
+      .grid-wrap{flex-direction:column}
+      .col{min-width:100%}
+      .class-btn{font-size:16px;padding:12px;min-height:56px}
+    }
+    footer { text-align:center; padding:12px 6px; font-size:13px; color:#6b7280; margin-top:20px; }
+    button:focus, .class-btn:focus {
+      outline:3px solid rgba(11,116,222,0.22);
+      outline-offset:2px;
+      border-radius:12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+
+    <!-- Header -->
+    <div class="card">
+      <h1>Input Kehadiran Siswa</h1>
+      <p class="sub">Ketuk kelas pada daftar lalu isi jumlah di pop-up. Tombol berwarna hijau berarti kelas sudah terisi hari ini. Jumlah hanya terlihat di pop-up untuk mengurangi kekacauan tampilan.</p>
+      <div style="height:10px"></div>
+      <div class="status-row">
+        <div class="pill" id="todayLabel" aria-live="polite">Hari ini: —</div>
+        <div id="updateInfo" class="muted" aria-live="polite">Update: —</div>
+        <div style="flex:1"></div>
+        <button class="btn ghost" id="btnRefresh">Refresh</button>
+        <button class="btn" id="btnTogglePopup">Tampilkan Pop-up</button>
+      </div>
+
+      <!-- Loading bar (accessible) -->
+      <div class="loading-wrap" id="loadingWrap" aria-live="polite">
+        <div id="loadingLabel" class="loading-label" style="display:none">Memuat...</div>
+        <div id="loadingBar" class="loading-bar loading-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Status pemuatan">
+          <div id="loadingFill" class="loading-fill" style="width:0%"></div>
+          <div id="loadingStripe" class="loading-stripe" style="display:none"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Grid columns (VII, VIII, IX) -->
+    <div class="card" aria-live="polite">
+      <div class="grid-wrap">
+        <div class="col" aria-labelledby="lvl-vii">
+          <h3 id="lvl-vii">Tingkat VII</h3>
+          <div id="colVII" class="class-grid" role="list"></div>
+        </div>
+        <div class="col" aria-labelledby="lvl-viii">
+          <h3 id="lvl-viii">Tingkat VIII</h3>
+          <div id="colVIII" class="class-grid" role="list"></div>
+        </div>
+        <div class="col" aria-labelledby="lvl-ix">
+          <h3 id="lvl-ix">Tingkat IX</h3>
+          <div id="colIX" class="class-grid" role="list"></div>
+        </div>
+      </div>
+      <div style="margin-top:12px" id="gridStatus" class="muted">Memuat daftar kelas...</div>
+    </div>
+
+    <!-- Inline status & input area (optional) -->
+    <div class="card" id="inlineCard" style="display:none">
+      <div id="inlineTitle" style="font-weight:800">Status Hari Ini — <span id="selKelasLabel">—</span></div>
+      <div id="inlineStatus" class="muted" style="margin-top:8px">Pilih kelas dulu untuk lihat / ubah input.</div>
+
+      <div style="margin-top:12px">
+        <label for="inlineJumlah" style="font-weight:700">Jumlah hadir</label>
+        <input id="inlineJumlah" type="number" inputmode="numeric" placeholder="Masukkan jumlah hadir">
+      </div>
+
+      <div style="margin-top:12px" class="row">
+        <button class="btn" id="btnSubmitInline">Kirim</button>
+        <button class="btn ghost" id="btnCancelInline">Batal</button>
+        <div style="flex:1"></div>
+        <div id="inlineMsg" class="muted"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Modal (for input & details) -->
+  <div id="modal" role="dialog" aria-hidden="true">
+    <div id="backdrop"></div>
+    <div id="modalCard" role="document" aria-live="polite">
+      <h4 id="modalKelas">—</h4>
+      <div id="modalMeta" class="muted">Status: —</div>
+
+      <div style="margin-top:12px">
+        <label for="modalJumlah" style="font-weight:700">Jumlah hadir</label>
+        <input id="modalJumlah" type="number" inputmode="numeric" placeholder="Masukkan jumlah hadir">
+      </div>
+
+      <div style="margin-top:12px" class="row">
+        <button class="btn" id="modalSubmit">Kirim</button>
+        <button class="btn ghost" id="modalCancel">Batal</button>
+        <div style="flex:1"></div>
+        <button class="btn ghost small" id="modalHistory">Cek Riwayat</button>
+      </div>
+
+      <div id="modalMsg" class="muted" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================
+       CONFIG: Ganti WORKER_URL jika perlu
+       ============================ */
+    const WORKER_URL = 'https://mbg-proxy.gema-darmawan49.workers.dev/'; // <-- sudah diisi dengan worker-mu
+
+    // --- configuration (tetap seperti aslinya)
+    const CLASS_COUNTS = { VII:9, VIII:9, IX:9 };
+    const DATE_LABEL = () => new Date().toLocaleDateString('id-ID', { year:'numeric', month:'2-digit', day:'2-digit' });
+
+    // --- state ---
+    let lastSeenUpdate = '';
+    let selected = null; // { level: 'VII', kelas: 'VII 1' }
+    let classStatusCache = {}; // key -> { found:bool, jumlah, waktu, level }
+
+    // utils
+    const el = id => document.getElementById(id);
+    const setText = (id, t) => { const e = el(id); if(e) e.innerText = t; };
+
+    // Loading helpers (copied)
+    function showLoading({ label = 'Memuat...', determinate = false, percent = 0 } = {}){
+      const wrap = el('loadingBar');
+      const lbl = el('loadingLabel');
+      const fill = el('loadingFill');
+      const stripe = el('loadingStripe');
+
+      lbl.style.display = 'block';
+      lbl.innerText = label;
+      wrap.classList.remove('loading-hidden');
+      wrap.classList.add('loading-visible');
+
+      if(determinate){
+        stripe.style.display = 'none';
+        fill.style.width = (percent||0) + '%';
+        wrap.setAttribute('aria-valuenow', String(percent||0));
+      } else {
+        stripe.style.display = 'block';
+        fill.style.width = '0%';
+        wrap.removeAttribute('aria-valuenow');
+      }
+    }
+
+    function setLoadingPercent(percent){
+      const fill = el('loadingFill');
+      const wrap = el('loadingBar');
+      if(!fill || !wrap) return;
+      el('loadingLabel').innerText = 'Memuat... ' + Math.max(0, Math.min(100, Math.round(percent))) + '%';
+      fill.style.width = (Math.max(0, Math.min(100, percent))) + '%';
+      wrap.setAttribute('aria-valuenow', String(Math.round(percent)));
+    }
+
+    function hideLoading(){
+      const wrap = el('loadingBar');
+      const lbl = el('loadingLabel');
+      const fill = el('loadingFill');
+      const stripe = el('loadingStripe');
+
+      stripe.style.display = 'none';
+      fill.style.width = '0%';
+      wrap.classList.remove('loading-visible');
+      wrap.classList.add('loading-hidden');
+      lbl.style.display = 'none';
+    }
+
+    // build grid
+    function buildGrid(){
+      ['colVII','colVIII','colIX'].forEach(id => { el(id).innerHTML = ''; });
+
+      ['VII','VIII','IX'].forEach(level=>{
+        const container = el(level==='VII'?'colVII':level==='VIII'?'colVIII':'colIX');
+        for(let i=1;i<=CLASS_COUNTS[level];i++){
+          const name = `${level} ${i}`;
+          const btn = document.createElement('button');
+          btn.className = 'class-btn pending'; // pending until first refresh
+          btn.dataset.kelas = name;
+          btn.dataset.level = level;
+          btn.innerHTML = `
+            <span class="label">
+              <span class="name">${name}</span>
+            </span>
+            <span class="meta">Memuat...</span>
+          `;
+          btn.addEventListener('click', ()=> onClassClick(name, level, btn));
+          container.appendChild(btn);
+        }
+      });
+      setText('gridStatus','Mempersiapkan tampilan...');
+    }
+
+    function updateButtonForClass(kelasName, state){
+      const selector = `[data-kelas="${kelasName}"]`;
+      const btn = document.querySelector(selector);
+      if(!btn) return;
+      const meta = btn.querySelector('.meta');
+      if(state && state.found){
+        btn.classList.remove('empty','pending'); btn.classList.add('filled');
+        meta.innerText = 'Terisi';
+      } else {
+        btn.classList.remove('filled','pending'); btn.classList.add('empty');
+        meta.innerText = 'Belum input';
+      }
+    }
+
+    /* ============================
+       SERVER COMMUNICATION (via Worker proxy)
+       - Semua google.script.run -> diganti fetch ke WORKER_URL
+       - Worker meneruskan ke Apps Script webapp exec (proxy)
+       ============================ */
+
+    // helper fetch GET JSON with timeout
+    async function fetchJson(url, options = {}, timeoutMs = 10000){
+      const controller = new AbortController();
+      const id = setTimeout(()=> controller.abort(), timeoutMs);
+      try{
+        const res = await fetch(url, Object.assign({ signal: controller.signal }, options));
+        clearTimeout(id);
+        if(!res.ok) throw new Error('HTTP ' + res.status);
+        const txt = await res.text();
+        try { return JSON.parse(txt); } catch(e){ return txt; }
+      }catch(err){
+        clearTimeout(id);
+        throw err;
+      }
+    }
+
+    // get all statuses for today
+    async function getAllTodayStatuses(date = ''){
+      const qs = date ? '&date=' + encodeURIComponent(date) : '';
+      const url = WORKER_URL + '?api=getAllTodayStatuses' + qs;
+      return await fetchJson(url, { method: 'GET', cache: 'no-store' }, 12000);
+    }
+
+    // get single class today's status
+    async function getTodayStatus(level, kelas){
+      const url = WORKER_URL + '?api=getTodayStatus&level=' + encodeURIComponent(level) + '&kelas=' + encodeURIComponent(kelas);
+      return await fetchJson(url, { method: 'GET', cache: 'no-store' }, 10000);
+    }
+
+    // submit today's value (POST)
+    async function submitToday(level, kelas, jumlah){
+      const url = WORKER_URL + '?api=submitToday';
+      const payload = { level, kelas, jumlah };
+      // send JSON to worker which forwards to Apps Script
+      return await fetchJson(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }, 12000);
+    }
+
+    // get last update timestamp
+    async function getLastUpdate(){
+      const url = WORKER_URL + '?api=getLastUpdate';
+      return await fetchJson(url, { method: 'GET', cache: 'no-store' }, 8000);
+    }
+
+    /* ============================
+       Replacements for original flows
+       ============================ */
+
+    async function refreshAllStatuses(){
+      setText('gridStatus','Sinkronisasi... (cek status terisi saja)');
+      document.querySelectorAll('.class-btn').forEach(b=>{
+        const m = b.querySelector ? b.querySelector('.meta') : null;
+        if(b.classList){
+          b.classList.remove('filled'); b.classList.add('pending');
+        }
+        if(m) m.innerText = 'Memuat...';
+      });
+
+      // Visual progress (fake)
+      let fakePct = 6;
+      const pctInterval = setInterval(()=> {
+        fakePct = Math.min(92, fakePct + Math.random()*8);
+        setLoadingPercent(fakePct);
+      }, 420);
+      showLoading({ label: 'Sinkronisasi...', determinate: false });
+
+      try{
+        const date = ''; // optionally read from a date pick element
+        const res = await getAllTodayStatuses(date);
+        clearInterval(pctInterval);
+        if(!res || !res.ok){
+          setText('gridStatus','Gagal memuat status (server).');
+          document.querySelectorAll('.class-btn').forEach(b=>{
+            b.classList.remove('pending','filled'); b.classList.add('empty');
+            const m = b.querySelector('.meta'); if(m) m.innerText = 'Belum input';
+          });
+          setLoadingPercent(100);
+          setTimeout(()=> hideLoading(), 520);
+          return;
+        }
+        // apply statuses
+        classStatusCache = {};
+        const statuses = res.statuses || {};
+        const keys = Object.keys(statuses);
+        if(keys.length > 0){
+          let processed = 0;
+          for(const k of keys){
+            const st = statuses[k];
+            classStatusCache[k] = { found:true, jumlah: st.jumlah, waktu: st.waktu, level: st.level || (k.split(' ')[0] || '') };
+            processed++;
+            const pct = Math.min(100, Math.round((processed / keys.length) * 90) + 5);
+            setLoadingPercent(pct);
+          }
+        }
+        // update UI
+        document.querySelectorAll('.class-btn').forEach(b=>{
+          const k = b.dataset.kelas;
+          const st = classStatusCache[k];
+          updateButtonForClass(k, st);
+        });
+        setText('gridStatus','Selesai. Ketuk tombol kelas untuk input / lihat detail.');
+        updateLastInfo();
+        setLoadingPercent(100);
+        setTimeout(()=> hideLoading(), 520);
+      }catch(err){
+        clearInterval(pctInterval);
+        console.error('refreshAllStatuses err', err);
+        setText('gridStatus','Gagal sinkronisasi: ' + (err && err.message ? err.message : JSON.stringify(err)));
+        document.querySelectorAll('.class-btn').forEach(b=>{
+          b.classList.remove('pending','filled'); b.classList.add('empty');
+          const m = b.querySelector('.meta'); if(m) m.innerText = 'Belum input';
+        });
+        setLoadingPercent(100);
+        setTimeout(()=> hideLoading(), 520);
+      }
+    }
+
+    // on class click
+    function onClassClick(kelas, level, btnEl){
+      selected = { level, kelas };
+      el('modalKelas').innerText = kelas;
+      el('modalMsg').innerText = '';
+      el('modalJumlah').value = '';
+      el('modalMeta').innerText = '';
+
+      const cached = classStatusCache[kelas];
+      if(cached && cached.found){
+        el('modalMeta').innerText = `Terakhir input: ${cached.jumlah} — ${cached.waktu}`;
+        el('modalJumlah').value = cached.jumlah || '';
+        showModal(true);
+        setTimeout(()=> el('modalJumlah').focus(), 120);
+        return;
+      }
+      // FAST PATH: buka modal kosong
+      el('modalMeta').innerText = 'Belum ada input untuk kelas ini. Langsung isi jumlah dan Kirim.';
+      el('modalJumlah').value = '';
+      showModal(true);
+      setTimeout(()=> el('modalJumlah').focus(), 120);
+    }
+
+    function showModal(show){
+      const m = el('modal');
+      m.style.display = show ? 'flex' : 'none';
+      m.setAttribute('aria-hidden', show ? 'false' : 'true');
+      if(!show) selected=null;
+    }
+
+    async function submitModal(){
+      if(!selected){ el('modalMsg').innerText = 'Tidak ada kelas terpilih.'; return; }
+      const jumlah = Number(el('modalJumlah').value);
+      if(isNaN(jumlah) || jumlah < 0){ el('modalMsg').innerText = 'Masukkan jumlah valid.'; return; }
+      el('modalMsg').innerText = 'Mengirim...';
+      showLoading({ label: 'Mengirim data... tunggu sebentar' });
+
+      try{
+        const res = await submitToday(selected.level, selected.kelas, jumlah);
+        if(res && res.success){
+          el('modalMsg').innerText = 'Terkirim.';
+          classStatusCache[selected.kelas] = { found:true, jumlah: jumlah, waktu: new Date().toLocaleTimeString(), level: selected.level };
+          updateButtonForClass(selected.kelas, classStatusCache[selected.kelas]);
+          updateLastInfo();
+          setTimeout(()=> {
+            hideLoading();
+            showModal(false);
+          }, 520);
+        } else {
+          hideLoading();
+          el('modalMsg').innerText = 'Gagal kirim: ' + (res && res.message ? res.message : 'unknown');
+        }
+      }catch(err){
+        hideLoading();
+        console.error('submitModal err', err);
+        el('modalMsg').innerText = 'Gagal kirim: ' + (err && err.message ? err.message : JSON.stringify(err));
+      }
+    }
+
+    // inline handlers
+    function showInlineFor(kelas, level){
+      selected = { level, kelas };
+      el('inlineCard').style.display = 'block';
+      setText('selKelasLabel', kelas);
+      const st = classStatusCache[kelas];
+      if(st && st.found){
+        setText('inlineStatus','Jumlah terakhir: ' + st.jumlah + ' · Waktu: ' + (st.waktu||'—'));
+        el('inlineJumlah').value = st.jumlah || '';
+      } else {
+        setText('inlineStatus','Belum ada input. Isi jumlah lalu Kirim.');
+        el('inlineJumlah').value = '';
+      }
+      setTimeout(()=> el('inlineJumlah').focus(), 120);
+    }
+
+    async function submitInline(){
+      if(!selected) { el('inlineMsg').innerText = 'Pilih kelas terlebih dulu.'; return; }
+      const j = Number(el('inlineJumlah').value);
+      if(isNaN(j) || j<0){ el('inlineMsg').innerText = 'Masukkan jumlah valid.'; return; }
+      el('inlineMsg').innerText = 'Mengirim...';
+      showLoading({ label: 'Mengirim data... tunggu sebentar' });
+
+      try{
+        const res = await submitToday(selected.level, selected.kelas, j);
+        hideLoading();
+        if(res && res.success){
+          el('inlineMsg').innerText = 'Terkirim.';
+          classStatusCache[selected.kelas] = { found:true, jumlah: j, waktu: new Date().toLocaleTimeString(), level: selected.level };
+          updateButtonForClass(selected.kelas, classStatusCache[selected.kelas]);
+          updateLastInfo();
+        } else {
+          el('inlineMsg').innerText = 'Gagal kirim: ' + (res && res.message ? res.message : 'unknown');
+        }
+      }catch(err){
+        hideLoading();
+        console.error('submitInline err', err);
+        el('inlineMsg').innerText = 'Gagal kirim: ' + (err && err.message ? err.message : JSON.stringify(err));
+      }
+    }
+
+    function cancelInline(){
+      el('inlineCard').style.display='none';
+      selected = null;
+    }
+
+    // Cek Riwayat
+    async function showHistory(){
+      if(!selected){ el('modalMsg').innerText = 'Pilih kelas dulu.'; return; }
+      el('modalMsg').innerText = 'Memuat riwayat (last entry hari ini)...';
+      try{
+        const res = await getTodayStatus(selected.level, selected.kelas);
+        if(res && res.found){
+          el('modalMsg').innerText = `Entry terakhir hari ini: ${res.jumlah} — ${res.waktu}`;
+          el('modalJumlah').value = res.jumlah || '';
+          classStatusCache[selected.kelas] = { found:true, jumlah: res.jumlah, waktu: res.waktu, level: selected.level };
+          updateButtonForClass(selected.kelas, classStatusCache[selected.kelas]);
+        } else {
+          el('modalMsg').innerText = 'Tidak ada entry hari ini.';
+        }
+      }catch(err){
+        console.error('showHistory err', err);
+        el('modalMsg').innerText = 'Gagal load riwayat: ' + (err && err.message ? err.message : JSON.stringify(err));
+      }
+    }
+
+    // realtime poll
+    function startRealtimeCheck(){
+      // first get last update then poll
+      getLastUpdate().then(ts=>{
+        if(ts) lastSeenUpdate = ts.value || ts;
+        setInterval(async function() {
+          try{
+            const ts2 = await getLastUpdate();
+            const v = ts2 ? (ts2.value || ts2) : '';
+            if(v && v !== lastSeenUpdate){
+              lastSeenUpdate = v;
+              refreshAllStatuses();
+            } else {
+              updateLastInfo();
+            }
+          }catch(err){
+            // ignore polling errors silently
+            console.warn('poll err', err);
+          }
+        }, 2500);
+      }).catch(err=>{
+        console.warn('initial lastUpdate failed', err);
+      });
+    }
+
+    function updateLastInfo(){
+      const t = new Date().toLocaleTimeString();
+      setText('updateInfo','Update: ' + t);
+    }
+
+    // events
+    function wireEvents(){
+      el('btnRefresh').addEventListener('click', ()=> refreshAllStatuses());
+      el('btnTogglePopup').addEventListener('click', ()=> showModal(true));
+      el('modalCancel').addEventListener('click', ()=> showModal(false));
+      el('backdrop').addEventListener('click', ()=> showModal(false));
+      el('modalSubmit').addEventListener('click', ()=> submitModal());
+      el('modalHistory').addEventListener('click', ()=> showHistory());
+
+      el('btnSubmitInline').addEventListener('click', ()=> submitInline());
+      el('btnCancelInline').addEventListener('click', ()=> cancelInline());
+
+      el('modalJumlah').addEventListener('keydown', (e)=>{ if(e.key === 'Enter') submitModal(); });
+      el('inlineJumlah').addEventListener('keydown', (e)=>{ if(e.key === 'Enter') submitInline(); });
+    }
+
+    // boot
+    (function init(){
+      buildGrid();
+      wireEvents();
+      showLoading({ label: 'Memuat aplikasi...', determinate: false });
+      setTimeout(()=> {
+        refreshAllStatuses().then(()=> {
+          document.querySelectorAll('.class-btn').forEach(b=>{
+            b.addEventListener('dblclick', ()=>{ const k = b.dataset.kelas, lv = b.dataset.level; showInlineFor(k, lv); });
+          });
+          startRealtimeCheck();
+        });
+      }, 220);
+    })();
+
+    // debug
+    window.__mbg = { refreshAllStatuses, classStatusCache };
+  </script>
+
+<footer>
+  Aplikasi MBG — SMP Negeri 6 Palangka Raya
+</footer>
+</body>
+</html>
